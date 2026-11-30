@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import co.gapfinder.mobile.data.PairingRepository
+import co.gapfinder.mobile.data.StudyModeRepository
 import co.gapfinder.mobile.data.WindowRepository
 import co.gapfinder.mobile.domain.FreeWindow
 import co.gapfinder.mobile.domain.Pairing
@@ -46,6 +48,8 @@ import co.gapfinder.mobile.foundation.SessionVault
 import co.gapfinder.mobile.ui.kit.FocusSelector
 import co.gapfinder.mobile.ui.kit.Glyphs
 import co.gapfinder.mobile.ui.kit.PulseMatchButton
+import co.gapfinder.mobile.ui.kit.StudyCountdown
+import co.gapfinder.mobile.ui.kit.inkTap
 import co.gapfinder.mobile.ui.nav.Destination
 import co.gapfinder.mobile.ui.nav.StackNavigator
 import co.gapfinder.mobile.ui.theme.Palette
@@ -54,6 +58,8 @@ import co.gapfinder.mobile.ui.theme.fade
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import java.time.Duration
 import java.time.LocalDateTime
 
 private const val LOG_TAG = "PairingTab"
@@ -72,6 +78,9 @@ fun PairingTab(isActive: Boolean) {
     var livePairing by remember { mutableStateOf<Pairing?>(null) }
     var myId by remember { mutableStateOf<Int?>(null) }
     var checkedAt by remember { mutableStateOf<LocalDateTime?>(null) }
+    // Study Mode: while it lasts the user is hidden from matches, so the button is off
+    var studyUntil by remember { mutableStateOf<LocalDateTime?>(null) }
+    val studyVersion by StudyModeRepository.changes.collectAsState()
 
     // GAP que está corriendo ahora mismo, entre los de la semana del usuario
     suspend fun probeWindow(): FreeWindow? {
@@ -113,8 +122,11 @@ fun PairingTab(isActive: Boolean) {
         coroutineScope {
             val windowJob = async { probeWindow() }
             val pairingJob = async { probePairing() }
+            // Sends pending study changes and reads the backend (offline it returns what the phone has)
+            val studyJob = async { SessionVault.memberId()?.let { StudyModeRepository.refresh(it) } }
             openWindow = windowJob.await()
             livePairing = pairingJob.await()
+            studyJob.await()
         }
         fetching = false
     }
@@ -126,9 +138,23 @@ fun PairingTab(isActive: Boolean) {
 
     OnTabWake(isActive) { reload() }
 
+    // Read from the in-memory cache of the study periods every time they change
+    LaunchedEffect(studyVersion, cycle) {
+        val me = SessionVault.memberId() ?: return@LaunchedEffect
+        studyUntil = StudyModeRepository.activeUntil(me)
+    }
+
+    // When the study block ends the button comes back by itself
+    LaunchedEffect(studyUntil) {
+        val until = studyUntil ?: return@LaunchedEffect
+        delay(Duration.between(Chrono.now(), until).toMillis().coerceAtLeast(0) + 500)
+        studyUntil = SessionVault.memberId()?.let { StudyModeRepository.activeUntil(it) }
+    }
+
     val window = if (fetching) null else openWindow
     val pairing = if (fetching) null else livePairing
-    val ready = window != null && pairing == null
+    val studying = studyUntil != null
+    val ready = window != null && pairing == null && !studying
 
     Column(
         Modifier
@@ -136,18 +162,37 @@ fun PairingTab(isActive: Boolean) {
             .background(Palette.Fog)
             .statusBarsPadding()
     ) {
-        Text(
-            text = "MATCH",
-            style = Typo.heading(FontWeight.Black).copy(
-                fontSize = 20.sp,
-                color = Palette.White,
-                letterSpacing = 1.5.sp,
-            ),
-            modifier = Modifier
+        Row(
+            Modifier
                 .fillMaxWidth()
                 .background(Palette.Ink)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-        )
+                .padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "MATCH",
+                style = Typo.heading(FontWeight.Black).copy(
+                    fontSize = 20.sp,
+                    color = Palette.White,
+                    letterSpacing = 1.5.sp,
+                ),
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            // Entry to Study Mode
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .inkTap(RoundedCornerShape(20.dp)) { StackNavigator.go(Destination.StudyMode) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Glyphs.menuBookRounded,
+                    contentDescription = "Study mode",
+                    tint = if (studying) Palette.Teal else Palette.White,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
 
         PullToRefreshBox(
             isRefreshing = false,
@@ -173,6 +218,10 @@ fun PairingTab(isActive: Boolean) {
 
                 if (pairing != null) LivePairingBanner()
 
+                studyUntil?.let { until ->
+                    StudyBanner(until, onEnded = { studyUntil = null; cycle++ })
+                }
+
                 PulseMatchButton(
                     onTap = {
                         val me = myId
@@ -180,6 +229,16 @@ fun PairingTab(isActive: Boolean) {
                     },
                     enabled = ready,
                 )
+
+                if (studying) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "Turn off study mode to look for a match",
+                        textAlign = TextAlign.Center,
+                        style = Typo.paragraph(FontWeight.Bold).copy(fontSize = 13.sp, color = Palette.Coral),
+                        modifier = Modifier.inkTap { StackNavigator.go(Destination.StudyMode) },
+                    )
+                }
 
                 Spacer(Modifier.height(28.dp))
 
@@ -308,6 +367,38 @@ private fun LivePairingBanner() {
                 letterSpacing = 1.sp,
             ),
             modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** Study Mode banner, with the same look as the active match banner and a countdown that updates alone. */
+@Composable
+private fun StudyBanner(until: LocalDateTime, onEnded: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .padding(bottom = 24.dp)
+            .fillMaxWidth()
+            .background(Palette.Teal.fade(0.1f), shape)
+            .border(1.dp, Palette.Teal.fade(0.2f), shape)
+            .inkTap(shape) { StackNavigator.go(Destination.StudyMode) }
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Glyphs.menuBookRounded, contentDescription = null, tint = Palette.Teal, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = "STUDY MODE ON · HIDDEN FOR ",
+            style = Typo.paragraph(FontWeight.ExtraBold).copy(
+                fontSize = 12.sp,
+                color = Palette.Teal,
+                letterSpacing = 1.sp,
+            ),
+        )
+        StudyCountdown(
+            until = until,
+            style = Typo.paragraph(FontWeight.ExtraBold).copy(fontSize = 12.sp, color = Palette.Teal, letterSpacing = 1.sp),
+            onEnded = onEnded,
         )
     }
 }

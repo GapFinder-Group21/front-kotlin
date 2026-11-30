@@ -18,6 +18,9 @@ import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.TableRestaurant
 import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
@@ -114,6 +117,9 @@ object Glyphs {
     val calendarTodayOutlined: ImageVector = Icons.Outlined.CalendarToday
     val calendarMonthRounded: ImageVector = Icons.Rounded.CalendarMonth
     val addRounded: ImageVector = Icons.Rounded.Add
+    val menuBookRounded: ImageVector = Icons.Rounded.MenuBook
+    val timerRounded: ImageVector = Icons.Rounded.Timer
+    val visibilityOffRounded: ImageVector = Icons.Rounded.VisibilityOff
     val removeCircleOutline: ImageVector = Icons.Filled.RemoveCircleOutline
     val addCircleOutline: ImageVector = Icons.Filled.AddCircleOutline
     val photoCameraRounded: ImageVector = Icons.Rounded.PhotoCamera

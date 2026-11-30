@@ -20,12 +20,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HangoutDraftEntity::class,
         PendingActionEntity::class,
         CatalogEntity::class,
+        StudyPeriodEntity::class,
     ],
 // 2: tabla pending_actions (cola de acciones sin red)
 // 3: tabla catalogs y mesas del mapa (rol BOARD) en my_hangouts
 // 4: photoUrl en my_hangouts
 // 5: floor en my_hangouts
-    version = 5,
+// 6: study_periods table (Study Mode, Sprint 4)
+    version = 6,
     exportSchema = false,
 )
 @TypeConverters(RoomConverters::class)
@@ -39,6 +41,8 @@ abstract class GapFinderDatabase : RoomDatabase() {
     abstract fun pendingActions(): PendingActionDao
 
     abstract fun catalogs(): CatalogDao
+
+    abstract fun studyPeriods(): StudyPeriodDao
 
     companion object {
         private const val FILE = "gapfinder.db"
@@ -58,13 +62,25 @@ abstract class GapFinderDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 6: study periods (Study Mode). Migrated so the outbox queue and saved data are kept. */
+        private val ADD_STUDY_PERIODS = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `study_periods` (`clientId` TEXT NOT NULL, `memberId` INTEGER NOT NULL, " +
+                        "`serverId` INTEGER, `startsAt` TEXT NOT NULL, `endsAt` TEXT NOT NULL, `gapId` INTEGER, " +
+                        "`sync` TEXT NOT NULL, PRIMARY KEY(`clientId`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_study_periods_memberId` ON `study_periods` (`memberId`)")
+            }
+        }
+
         @Volatile
         private var instance: GapFinderDatabase? = null
 
         fun get(context: Context): GapFinderDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, GapFinderDatabase::class.java, FILE)
-                    .addMigrations(ADD_PHOTO_URL, ADD_FLOOR)
+                    .addMigrations(ADD_PHOTO_URL, ADD_FLOOR, ADD_STUDY_PERIODS)
                     // Casi todo es una copia del backend que se vuelve a bajar; lo único que se pierde
                     // si cambia el esquema es un borrador del wizard sin publicar
                     .fallbackToDestructiveMigration(dropAllTables = true)

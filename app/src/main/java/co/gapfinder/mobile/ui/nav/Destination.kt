@@ -68,6 +68,9 @@ sealed interface Destination {
     /** Ajuste de preferencia de movilidad (BQ 14). */
     data object MobilityPreference : Destination
 
+    /** Study Mode (Sprint 4): hide yourself from matches and nearby friends while you study. */
+    data object StudyMode : Destination
+
     /**
      * Ruta que no está registrada. Se ignora de forma segura en vez de romper la app
      * (en Flutter un pushNamed a una ruta inexistente lanza una excepción).

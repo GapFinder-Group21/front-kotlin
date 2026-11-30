@@ -12,6 +12,8 @@ import co.gapfinder.mobile.foundation.SessionVault
 import co.gapfinder.mobile.ui.theme.ThemeSettings
 import co.gapfinder.mobile.data.local.MobilityStore
 import co.gapfinder.mobile.data.MobilityRepository
+import co.gapfinder.mobile.data.StudyModeRepository
+import co.gapfinder.mobile.data.local.StudyModeStore
 
 class GapFinderApplication : Application(), ImageLoaderFactory {
 
@@ -22,6 +24,8 @@ class GapFinderApplication : Application(), ImageLoaderFactory {
         LocalStore.attach(this)
         MobilityStore.attach(this)
         MobilityRepository.registerCourier()
+        StudyModeStore.attach(this)
+        StudyModeRepository.registerCourier()
         Outbox.attach(this)
         AmbientLightMonitor.attach(this)
         ThemeSettings.attach(this)

@@ -137,6 +137,7 @@ object AccountRepository {
         Caches.clear()
         SharedCache.clear()
         MobilityStore.wipe()
+        StudyModeRepository.clear()
         SuggestionLog.reset()
     }
 

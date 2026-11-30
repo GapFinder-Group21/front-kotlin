@@ -156,6 +156,9 @@ object LocalStore {
     /** DAO de la cola de acciones; solo lo usa [co.gapfinder.mobile.data.outbox.Outbox]. */
     internal fun pendingActions(): PendingActionDao = db.pendingActions()
 
+    /** Study periods of the Study Mode (read and written by StudyModeRepository). */
+    internal fun studyPeriods(): StudyPeriodDao = db.studyPeriods()
+
     // ============================================================ Sesión
 
     /** Borra todo lo guardado (logout), incluidas las fotos de borradores sin publicar. */
