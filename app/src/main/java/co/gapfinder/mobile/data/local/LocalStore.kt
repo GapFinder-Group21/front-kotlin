@@ -248,6 +248,11 @@ object LocalStore {
     /** DAO de la cola de acciones; solo lo usa [co.gapfinder.mobile.data.outbox.Outbox]. */
     internal fun pendingActions(): PendingActionDao = db.pendingActions()
 
+    // ============================================================ Recordatorios de gap
+
+    /** DAO de los recordatorios de gap; lo usan GapReminders, su worker y su reporte (Sprint 3). */
+    internal fun gapReminders(): GapReminderDao = db.gapReminders()
+
     // ============================================================ Sesión
 
     /** Borra todo lo guardado (logout), incluidas las fotos de borradores sin publicar. */

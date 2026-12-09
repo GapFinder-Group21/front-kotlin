@@ -21,6 +21,7 @@ import co.gapfinder.mobile.screens.hangouts.MyHangoutsPage
 import co.gapfinder.mobile.screens.hangouts.TableCompassPage
 import co.gapfinder.mobile.screens.pairing.MyMatchesPage
 import co.gapfinder.mobile.screens.home.HomeShell
+import co.gapfinder.mobile.screens.home.RemindersPage
 import co.gapfinder.mobile.screens.home.TimetableTab
 import co.gapfinder.mobile.screens.home.WindowDetailPage
 import co.gapfinder.mobile.screens.onboarding.CalendarImportPage
@@ -120,6 +121,7 @@ private fun Render(destination: Destination) {
         Destination.MyMatches -> MyMatchesPage()
         is Destination.Chat -> ChatPage(friend = destination.friend)     
         is Destination.WindowDetail -> WindowDetailPage(destination.windowId)
+        Destination.Reminders -> RemindersPage()
         is Destination.Unmapped -> Unit
     }
 }

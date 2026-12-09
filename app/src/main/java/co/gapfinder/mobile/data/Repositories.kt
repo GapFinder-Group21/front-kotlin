@@ -2,6 +2,7 @@ package co.gapfinder.mobile.data
 
 import android.util.Log
 import co.gapfinder.mobile.data.local.LocalStore
+import co.gapfinder.mobile.data.reminders.GapReminders
 import co.gapfinder.mobile.foundation.TtlCache
 import co.gapfinder.mobile.domain.Alert
 import co.gapfinder.mobile.domain.Bond
@@ -134,6 +135,8 @@ object AccountRepository {
         SessionVault.wipe()
         LocalStore.wipe()
         Caches.clear()
+        // Los recordatorios de gap programados eran de esta sesión
+        GapReminders.cancelAll()
     }
 
     private suspend fun persist(ticket: LoginTicket): LoginTicket {

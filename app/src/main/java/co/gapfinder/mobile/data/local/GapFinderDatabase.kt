@@ -22,13 +22,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CatalogEntity::class,
         MatchHistoryEntity::class,
         ChatMessageEntity::class,
+        GapReminderEntity::class,
     ],
     // 2: tabla pending_actions (cola de acciones sin red)
     // 3: tabla catalogs y mesas del mapa (rol BOARD) en my_hangouts
     // 4: photoUrl en my_hangouts
     // 5: tabla match_history (Mis matches)
     // 6: tabla chat_messages (chat con amigos)
-    version = 6,
+    // 7: tabla gap_reminders (recordatorios de gap, Sprint 3 de Nicolás Godoy)
+    version = 7,
     exportSchema = false,
 )
 @TypeConverters(RoomConverters::class)
@@ -45,6 +47,8 @@ abstract class GapFinderDatabase : RoomDatabase() {
 
     abstract fun matchHistory(): MatchHistoryDao
     abstract fun chatMessages(): ChatMessageDao
+
+    abstract fun gapReminders(): GapReminderDao
 
     companion object {
         private const val FILE = "gapfinder.db"
@@ -86,13 +90,29 @@ abstract class GapFinderDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Versión 7: tabla de los recordatorios de gap. Solo se agrega, así la cola de pendientes y el chat se
+         * conservan. El CREATE TABLE y el índice son los mismos que genera Room para GapReminderEntity.
+         */
+        private val ADD_GAP_REMINDERS = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `gap_reminders` (`clientId` TEXT NOT NULL, `memberId` INTEGER NOT NULL, " +
+                        "`gapId` INTEGER NOT NULL, `gapStart` TEXT NOT NULL, `gapEnd` TEXT NOT NULL, `fireAt` TEXT NOT NULL, " +
+                        "`offsetMinutes` INTEGER NOT NULL, `timing` TEXT NOT NULL, `status` TEXT NOT NULL, " +
+                        "`shownAt` TEXT, `openedAt` TEXT, PRIMARY KEY(`clientId`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_gap_reminders_memberId` ON `gap_reminders` (`memberId`)")
+            }
+        }
+
         @Volatile
         private var instance: GapFinderDatabase? = null
 
         fun get(context: Context): GapFinderDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, GapFinderDatabase::class.java, FILE)
-                    .addMigrations(ADD_PHOTO_URL, ADD_MATCH_HISTORY, ADD_CHAT_MESSAGES)                    // Casi todo es una copia del backend que se vuelve a bajar; lo único que se pierde
+                    .addMigrations(ADD_PHOTO_URL, ADD_MATCH_HISTORY, ADD_CHAT_MESSAGES, ADD_GAP_REMINDERS)                    // Casi todo es una copia del backend que se vuelve a bajar; lo único que se pierde
                     // si cambia el esquema es un borrador del wizard sin publicar
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

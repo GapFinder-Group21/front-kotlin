@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import co.gapfinder.mobile.data.AlertRepository
+import co.gapfinder.mobile.data.reminders.GapReminders
 import co.gapfinder.mobile.domain.AlertKind
 import co.gapfinder.mobile.foundation.SessionVault
 import co.gapfinder.mobile.screens.hangouts.HangoutMapTab
@@ -116,6 +118,14 @@ fun HomeShell() {
         } finally {
             Log.d(TAG, "⏹️ Polling stopped")
         }
+    }
+
+    // Recordatorio de gap tocado (Sprint 3, Nicolás Godoy): se abre el detalle de ese gap encima del home
+    val reminderGap by GapReminders.openRequests.collectAsState()
+    LaunchedEffect(reminderGap) {
+        val gapId = reminderGap ?: return@LaunchedEffect
+        GapReminders.consumeOpenRequest()
+        StackNavigator.go(Destination.WindowDetail(gapId))
     }
 
     Column(Modifier.fillMaxSize().background(Palette.Fog)) {

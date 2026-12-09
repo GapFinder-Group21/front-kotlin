@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +45,9 @@ import co.gapfinder.mobile.domain.Weekday
 import co.gapfinder.mobile.foundation.Chrono
 import co.gapfinder.mobile.foundation.SessionVault
 import co.gapfinder.mobile.foundation.userText
+import co.gapfinder.mobile.ui.kit.inkTap
+import co.gapfinder.mobile.ui.nav.Destination
+import co.gapfinder.mobile.ui.nav.StackNavigator
 import co.gapfinder.mobile.ui.theme.Palette
 import co.gapfinder.mobile.ui.theme.Typo
 import co.gapfinder.mobile.ui.theme.fade
@@ -91,19 +98,33 @@ fun TimetableTab(isActive: Boolean) {
             .background(Palette.Fog)
             .statusBarsPadding()
     ) {
-        // Cabecera oscura
-        Text(
-            text = "GAP FINDER",
-            style = Typo.heading(FontWeight.Black).copy(
-                fontSize = 20.sp,
-                color = Palette.White,
-                letterSpacing = 1.5.sp,
-            ),
-            modifier = Modifier
+        // Cabecera oscura, con la campana de los recordatorios de gap (Sprint 3, Nicolás Godoy)
+        Row(
+            Modifier
                 .fillMaxWidth()
                 .background(Palette.Ink)
                 .padding(horizontal = 20.dp, vertical = 14.dp),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "GAP FINDER",
+                style = Typo.heading(FontWeight.Black).copy(
+                    fontSize = 20.sp,
+                    color = Palette.White,
+                    letterSpacing = 1.5.sp,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                Icons.Rounded.NotificationsActive,
+                contentDescription = "Gap reminders",
+                tint = Palette.White,
+                modifier = Modifier
+                    .inkTap(CircleShape) { StackNavigator.go(Destination.Reminders) }
+                    .padding(4.dp)
+                    .size(24.dp),
+            )
+        }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (val state = outcome) {

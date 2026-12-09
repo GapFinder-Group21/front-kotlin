@@ -73,6 +73,9 @@ sealed interface Destination {
     /** '/chat' — conversación con un amigo (se abre tocando su card en Friends). */
     data class Chat(val friend: Member) : Destination
     
+    /** '/gap-reminders' — recordatorios de gap (Sprint 3, Nicolás Godoy). */
+    data object Reminders : Destination
+
     /** '/gap-detail' */
     data class WindowDetail(val windowId: Int) : Destination
 
