@@ -64,6 +64,8 @@ import co.gapfinder.mobile.ui.kit.OfflineNote
 import co.gapfinder.mobile.ui.kit.PillButton
 import co.gapfinder.mobile.ui.kit.Portrait
 import co.gapfinder.mobile.ui.kit.lastUpdatedText
+import co.gapfinder.mobile.ui.nav.Destination
+import co.gapfinder.mobile.ui.nav.StackNavigator
 import co.gapfinder.mobile.ui.nav.Toaster
 import co.gapfinder.mobile.ui.theme.Palette
 import co.gapfinder.mobile.ui.theme.Typo
@@ -218,6 +220,20 @@ fun HangoutDetailPage(hangoutId: Int) {
                         FactTile(Glyphs.locationOnRounded, "Location", table.spot?.name ?: "Unknown")
                         Spacer(Modifier.width(12.dp))
                         FactTile(Glyphs.accessTimeFilledRounded, "Ends in", table.timeLeftText())
+                    }
+
+                    // Brújula hacia el edificio de la mesa (Sprint 2, Nicolás Godoy). Funciona también con la
+                    // copia guardada: la brújula busca las coordenadas del edificio en el catálogo guardado
+                    val place = table.spot
+                    if (place != null && table.endsAt.isAfter(LocalDateTime.now())) {
+                        Spacer(Modifier.height(12.dp))
+                        PillButton(
+                            label = "Guide me there",
+                            onClick = { StackNavigator.go(Destination.TableCompass(table.title, place, table.endsAt)) },
+                            color = Palette.Teal,
+                            outline = true,
+                            compact = true,
+                        )
                     }
 
                     Spacer(Modifier.height(28.dp))
