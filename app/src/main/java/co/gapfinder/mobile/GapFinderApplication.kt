@@ -6,6 +6,7 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import co.gapfinder.mobile.data.local.LocalStore
+import co.gapfinder.mobile.data.local.VisibilityStore
 import co.gapfinder.mobile.data.outbox.Outbox
 import co.gapfinder.mobile.data.reminders.GapReminders
 import co.gapfinder.mobile.foundation.Connectivity
@@ -17,6 +18,7 @@ class GapFinderApplication : Application(), ImageLoaderFactory {
         SessionVault.attach(this)
         Connectivity.attach(this)
         LocalStore.attach(this)
+        VisibilityStore.attach(this)
         // Antes de Outbox.attach: los recordatorios registran su courier antes de que la cola empiece a mandar
         GapReminders.attach(this)
         Outbox.attach(this)

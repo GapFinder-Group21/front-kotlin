@@ -82,6 +82,12 @@ object Bearing {
         )
     }
 
+    /** Diferencia más corta entre dos ángulos, de 0 a 180 (de 359° a 1° son 2°). */
+    fun angleDelta(a: Double, b: Double): Double {
+        val diff = normalize(a - b)
+        return if (diff > 180.0) 360.0 - diff else diff
+    }
+
     /** Si caminando llega antes de que la mesa termine. */
     fun reachesInTime(walkMinutes: Int, minutesLeft: Long): Boolean = walkMinutes <= minutesLeft
 

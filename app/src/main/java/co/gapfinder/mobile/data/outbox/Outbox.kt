@@ -69,6 +69,7 @@ object Outbox {
         HangoutCouriers.registerAll()
         RatingCouriers.registerAll()
         ChatCouriers.registerAll()
+        VisibilityCouriers.registerAll()
         // Por si quedaron acciones de antes de cerrar la app
         flush()
     }

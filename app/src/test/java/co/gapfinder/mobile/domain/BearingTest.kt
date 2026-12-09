@@ -38,6 +38,13 @@ class BearingTest {
     }
 
     @Test
+    fun theShortestDifferenceBetweenTwoAnglesCrossesNorth() {
+        assertEquals(2.0, Bearing.angleDelta(359.0, 1.0), 0.001)
+        assertEquals(90.0, Bearing.angleDelta(0.0, 270.0), 0.001)
+        assertEquals(0.5, Bearing.angleDelta(10.0, 10.5), 0.001)
+    }
+
+    @Test
     fun walkingTimeIsRoundedUp() {
         assertEquals(0, Bearing.walkMinutes(0.0))
         assertEquals(2, Bearing.walkMinutes(144.0)) // 120 s

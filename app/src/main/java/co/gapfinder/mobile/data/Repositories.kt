@@ -30,6 +30,8 @@ import co.gapfinder.mobile.domain.PairingState
 import co.gapfinder.mobile.domain.Pastime
 import co.gapfinder.mobile.domain.Recommendation
 import co.gapfinder.mobile.domain.SpotDwell
+import co.gapfinder.mobile.domain.Visibility
+import co.gapfinder.mobile.domain.VisibilityState
 import co.gapfinder.mobile.foundation.Chrono
 import co.gapfinder.mobile.foundation.HttpGateway
 import co.gapfinder.mobile.foundation.Reply
@@ -40,6 +42,7 @@ import co.gapfinder.mobile.foundation.expect
 import co.gapfinder.mobile.foundation.isBlankPayload
 import co.gapfinder.mobile.foundation.jsonOf
 import co.gapfinder.mobile.foundation.mapNodes
+import co.gapfinder.mobile.foundation.textOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -736,6 +739,52 @@ object ChatRepository {
         )
 }
 
+
+// ============================================================ Visibilidad (Sprint 4, Nicolás Godoy)
+
+object VisibilityRepository {
+    private const val TTL = 10L * 60 * 1000
+
+    /**
+     * Estrategia: caching. La visibilidad del backend se guarda 10 min en memoria, una entrada por estudiante:
+     * volver a abrir la pantalla no va a la red. Se borra apenas el estudiante cambia la opción.
+     */
+    private val cache = TtlCache<Int, VisibilityState>(maxEntries = 2, ttlMillis = TTL)
+
+    fun path(memberId: Int): String = "/visibility/user/$memberId"
+
+    /** Cuerpo del PUT; también lo usa la cola (VisibilityCouriers). */
+    fun body(option: Visibility, changedAt: LocalDateTime): JSONObject =
+        jsonOf("visibility" to option.wire, "changedAt" to Chrono.writeMoment(changedAt))
+
+    fun cached(memberId: Int): VisibilityState? = cache.fresh(memberId)
+
+    fun remember(memberId: Int, state: VisibilityState) = cache.put(memberId, state)
+
+    fun forget(memberId: Int) = cache.remove(memberId)
+
+    /** GET /visibility/user/{userId} — Everyone si el estudiante nunca la cambió. */
+    suspend fun fetch(memberId: Int): VisibilityState =
+        decode(HttpGateway.fetch(path(memberId)).expectOrExplain(200, "Error getting your visibility"))
+            .also { remember(memberId, it) }
+
+    /**
+     * PUT /visibility/user/{userId}. Devuelve lo que quedó en el backend, que puede ser otra opción si un cambio
+     * más nuevo (por ejemplo, desde otro teléfono) ya había llegado: gana el más reciente.
+     */
+    suspend fun push(memberId: Int, option: Visibility, changedAt: LocalDateTime): VisibilityState =
+        decode(HttpGateway.overwrite(path(memberId), body(option, changedAt)).expectOrExplain(200, "Error saving your visibility"))
+            .also { remember(memberId, it) }
+
+    /** Lee la respuesta en Dispatchers.Default, como las demás respuestas (ver decodeOffMain). También la usa la cola. */
+    suspend fun decode(reply: Reply): VisibilityState = decodeOffMain {
+        val json = reply.json
+        VisibilityState(
+            option = Visibility.parse(json.textOrNull("visibility")),
+            changedAt = json.textOrNull("updatedAt")?.let(Chrono::readMoment),
+        )
+    }
+}
 
 // ============================================================ Recomendaciones
 

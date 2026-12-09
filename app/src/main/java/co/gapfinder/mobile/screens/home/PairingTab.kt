@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -153,6 +156,17 @@ fun PairingTab(isActive: Boolean) {
                 ),
                 modifier = Modifier.weight(1f),
             )
+            // Entrada a "Who can find me": visibilidad para los matches (Sprint 4, Nicolás Godoy)
+            Icon(
+                Icons.Rounded.VisibilityOff,
+                contentDescription = "Who can find me",
+                tint = Palette.White,
+                modifier = Modifier
+                    .inkTap(CircleShape) { StackNavigator.go(Destination.Visibility) }
+                    .padding(4.dp)
+                    .size(24.dp),
+            )
+            Spacer(Modifier.width(12.dp))
             // Entrada a "My matches": historial y calificaciones
             Box(
                 Modifier

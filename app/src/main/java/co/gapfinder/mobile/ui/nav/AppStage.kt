@@ -37,6 +37,7 @@ import co.gapfinder.mobile.screens.pairing.PairingConfirmedPage
 import co.gapfinder.mobile.screens.pairing.PairingInvitePage
 import co.gapfinder.mobile.screens.pairing.PairingPendingPage
 import co.gapfinder.mobile.screens.pairing.PairingSearchPage
+import co.gapfinder.mobile.screens.pairing.VisibilityPage
 import co.gapfinder.mobile.ui.kit.BannerMode
 import co.gapfinder.mobile.ui.kit.OfflineBanner
 import co.gapfinder.mobile.ui.kit.rememberBannerMode
@@ -119,6 +120,7 @@ private fun Render(destination: Destination) {
         is Destination.HangoutDetail -> HangoutDetailPage(destination.hangoutId)
         is Destination.TableCompass -> TableCompassPage(destination.title, destination.spot, destination.endsAt)
         Destination.MyMatches -> MyMatchesPage()
+        Destination.Visibility -> VisibilityPage()
         is Destination.Chat -> ChatPage(friend = destination.friend)     
         is Destination.WindowDetail -> WindowDetailPage(destination.windowId)
         Destination.Reminders -> RemindersPage()

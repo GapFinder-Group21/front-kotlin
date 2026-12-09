@@ -26,17 +26,19 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DoubleState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -51,7 +53,6 @@ import co.gapfinder.mobile.domain.Bearing
 import co.gapfinder.mobile.domain.CampusSpot
 import co.gapfinder.mobile.domain.GeoPoint
 import co.gapfinder.mobile.foundation.Connectivity
-import co.gapfinder.mobile.foundation.HeadingReading
 import co.gapfinder.mobile.foundation.HeadingSensor
 import co.gapfinder.mobile.foundation.HeadingSource
 import co.gapfinder.mobile.ui.kit.Glyphs
@@ -73,6 +74,9 @@ private const val TAG = "TableCompassPage"
 
 /** Qué tanto pesa cada lectura nueva de la brújula (0.2 = la flecha se mueve suave, sin temblar). */
 private const val SMOOTHING = 0.2
+
+/** Micro-optimización (Sprint 4): la flecha solo se vuelve a dibujar si se mueve 1° o más. */
+private const val MIN_STEP_DEGREES = 1.0
 
 /** Dónde queda el edificio al que va el estudiante. */
 private sealed interface Target {
@@ -101,7 +105,13 @@ fun TableCompassPage(title: String, spot: CampusSpot, endsAt: LocalDateTime) {
     var locationReady by remember { mutableStateOf(GeoProbe.isReady()) }
     var here by remember { mutableStateOf<Location?>(null) }
     var locationFault by remember { mutableStateOf<String?>(null) }
-    var heading by remember { mutableStateOf<HeadingReading?>(null) }
+    // Micro-optimización (Sprint 4, Nicolás Godoy). Antes el rumbo era un State que se leía al componer la pantalla:
+    // cada lectura del sensor (unas 15 por segundo con SENSOR_DELAY_UI) recomponía TODA la pantalla. Ahora el rumbo
+    // vive en un DoubleState que solo se lee en la fase de dibujo de la flecha (graphicsLayer), así un cambio solo
+    // vuelve a dibujar esa capa; la pantalla se recompone únicamente cuando cambia un texto (GPS, calibración, reloj)
+    val heading = remember { mutableDoubleStateOf(Double.NaN) }
+    var compassReady by remember { mutableStateOf(false) }
+    var calibrated by remember { mutableStateOf(true) }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
 
     // 1. Coordenadas del edificio: las de la mesa o, si no vienen (copia guardada sin red), las del catálogo
@@ -126,10 +136,17 @@ fun TableCompassPage(title: String, spot: CampusSpot, endsAt: LocalDateTime) {
             }
     }
 
-    // 4. Brújula: cada lectura se suaviza para que la flecha no tiemble
+    // 4. Brújula: cada lectura se suaviza para que la flecha no tiemble y solo se publica si la flecha se mueve 1° o
+    // más (menos no se nota). compassReady y calibrated solo recomponen cuando cambian de valor
     LaunchedEffect(sensor) {
+        var smoothed: Double? = null
         sensor.readings().collect { reading ->
-            heading = reading.copy(degrees = Bearing.smooth(heading?.degrees, reading.degrees, SMOOTHING))
+            val next = Bearing.smooth(smoothed, reading.degrees, SMOOTHING)
+            smoothed = next
+            val shown = heading.doubleValue
+            if (shown.isNaN() || Bearing.angleDelta(shown, next) >= MIN_STEP_DEGREES) heading.doubleValue = next
+            compassReady = true
+            calibrated = reading.reliable
         }
     }
 
@@ -153,7 +170,6 @@ fun TableCompassPage(title: String, spot: CampusSpot, endsAt: LocalDateTime) {
     val declination = remember(position) {
         position?.let { HeadingSensor.declination(it.latitude, it.longitude, it.altitude) } ?: 0.0
     }
-    val trueHeading = heading?.let { Bearing.normalize(it.degrees + declination) }
     val minutesLeft = Duration.between(now, endsAt).toMinutes()
 
     Column(Modifier.fillMaxSize().background(Palette.Fog)) {
@@ -220,10 +236,15 @@ fun TableCompassPage(title: String, spot: CampusSpot, endsAt: LocalDateTime) {
                 )
 
                 else -> {
-                    val arrowAngle = trueHeading?.let { Bearing.arrowAngle(plan.bearing, it) }
                     val onTime = Bearing.reachesInTime(plan.walkMinutes, minutesLeft)
 
-                    CompassDial(arrowAngle, if (onTime) Palette.Coral else Palette.Ink.fade(0.45f))
+                    CompassDial(
+                        bearing = plan.bearing,
+                        heading = heading,
+                        declination = declination,
+                        showArrow = compassReady,
+                        arrowColor = if (onTime) Palette.Coral else Palette.Ink.fade(0.45f),
+                    )
                     Spacer(Modifier.height(28.dp))
                     Text(
                         Bearing.distanceText(plan.meters),
@@ -242,7 +263,7 @@ fun TableCompassPage(title: String, spot: CampusSpot, endsAt: LocalDateTime) {
                         sensor.source == HeadingSource.None -> HintLine(
                             "Your phone has no compass: walk ${Bearing.cardinal(plan.bearing)}, the distance updates as you move."
                         )
-                        heading?.reliable == false -> HintLine("Move your phone in a figure 8 to calibrate the compass.")
+                        !calibrated -> HintLine("Move your phone in a figure 8 to calibrate the compass.")
                         else -> HintLine("Hold the phone flat in front of you and follow the arrow.")
                     }
                     position?.let {
@@ -284,7 +305,7 @@ private fun minutesText(minutes: Long): String =
 // ============================================================ Piezas de la pantalla
 
 @Composable
-private fun CompassDial(arrowAngle: Double?, arrowColor: Color) {
+private fun CompassDial(bearing: Double, heading: DoubleState, declination: Double, showArrow: Boolean, arrowColor: Color) {
     Box(
         Modifier
             .padding(top = 12.dp)
@@ -294,12 +315,18 @@ private fun CompassDial(arrowAngle: Double?, arrowColor: Color) {
             .border(2.dp, Palette.Teal.fade(0.35f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (arrowAngle != null) {
+        if (showArrow) {
             Icon(
                 Icons.Rounded.Navigation,
                 contentDescription = "Direction to the table",
                 tint = arrowColor,
-                modifier = Modifier.size(140.dp).rotate(arrowAngle.toFloat()),
+                modifier = Modifier
+                    .size(140.dp)
+                    .graphicsLayer {
+                        // El estado se lee aquí adentro (fase de dibujo): un cambio de rumbo no recompone nada.
+                        // La brújula mide desde el norte magnético y el rumbo es desde el verdadero: se suma la declinación
+                        rotationZ = Bearing.arrowAngle(bearing, Bearing.normalize(heading.doubleValue + declination)).toFloat()
+                    },
             )
         } else {
             // Sin brújula: solo se guía con la distancia y el punto cardinal
