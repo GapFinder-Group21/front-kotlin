@@ -18,6 +18,7 @@ import co.gapfinder.mobile.screens.home.ChatPage
 import co.gapfinder.mobile.screens.hangouts.HangoutComposerPage
 import co.gapfinder.mobile.screens.hangouts.HangoutDetailPage
 import co.gapfinder.mobile.screens.hangouts.MyHangoutsPage
+import co.gapfinder.mobile.screens.hangouts.TableCompassPage
 import co.gapfinder.mobile.screens.pairing.MyMatchesPage
 import co.gapfinder.mobile.screens.home.HomeShell
 import co.gapfinder.mobile.screens.home.TimetableTab
@@ -115,6 +116,7 @@ private fun Render(destination: Destination) {
         Destination.HangoutComposer -> HangoutComposerPage()
         Destination.MyHangouts -> MyHangoutsPage()
         is Destination.HangoutDetail -> HangoutDetailPage(destination.hangoutId)
+        is Destination.TableCompass -> TableCompassPage(destination.title, destination.spot, destination.endsAt)
         Destination.MyMatches -> MyMatchesPage()
         is Destination.Chat -> ChatPage(friend = destination.friend)     
         is Destination.WindowDetail -> WindowDetailPage(destination.windowId)

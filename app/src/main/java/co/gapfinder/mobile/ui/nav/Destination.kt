@@ -1,9 +1,11 @@
 package co.gapfinder.mobile.ui.nav
 
+import co.gapfinder.mobile.domain.CampusSpot
 import co.gapfinder.mobile.domain.Member
 import co.gapfinder.mobile.domain.PairingFocus
 import co.gapfinder.mobile.domain.PairingProspect
 import co.gapfinder.mobile.domain.Pastime
+import java.time.LocalDateTime
 
 /**
  * Todas las pantallas a las que se puede navegar, con sus argumentos tipados.
@@ -61,6 +63,9 @@ sealed interface Destination {
     data object MyHangouts : Destination
     /** '/open-table-detail' */
     data class HangoutDetail(val hangoutId: Int) : Destination
+
+    /** '/table-compass' — brújula hacia el edificio de una Open Table (Sprint 2, Nicolás Godoy). */
+    data class TableCompass(val title: String, val spot: CampusSpot, val endsAt: LocalDateTime) : Destination
 
     /** '/my-matches' */
     data object MyMatches : Destination
