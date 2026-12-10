@@ -62,6 +62,8 @@ private data class AgendaSlot(
     val to: String,
     /** Minutos desde medianoche, para ordenar. */
     val sortKey: Int,
+    /** Id del GAP, solo en las tarjetas de GAP: con él se abre el detalle al tocarla. */
+    val windowId: Int? = null,
 )
 
 /** Horario completo del usuario más los GAPs que calculó el backend para la semana. */
@@ -198,6 +200,7 @@ private fun weaveDay(table: Timetable): List<AgendaSlot> {
                 from = twelveHourClock(window.startsAt.hour, window.startsAt.minute),
                 to = twelveHourClock(window.endsAt.hour, window.endsAt.minute),
                 sortKey = window.startsAt.hour * 60 + window.startsAt.minute,
+                windowId = window.id,
             )
         }
 
@@ -240,7 +243,7 @@ private fun LectureCard(slot: AgendaSlot) {
     )
 }
 
-/** Tarjeta de GAP: mismo bloque que una clase pero en coral. Es informativa, no se puede tocar. */
+/** Tarjeta de GAP: mismo bloque que una clase pero en coral. Al tocarla abre el detalle del GAP (Sprint 3). */
 @Composable
 private fun BreakCard(slot: AgendaSlot) {
     SlotCard(
@@ -254,6 +257,7 @@ private fun BreakCard(slot: AgendaSlot) {
             letterSpacing = 1.sp,
         ),
         timeTint = Palette.Coral.fade(0.7f),
+        onTap = slot.windowId?.let { id -> { StackNavigator.go(Destination.WindowDetail(id)) } },
     )
 }
 
@@ -265,11 +269,13 @@ private fun SlotCard(
     bar: Color,
     titleStyle: TextStyle,
     timeTint: Color,
+    onTap: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .inkTap(shape, onTap = onTap)
             .background(fill, shape)
             .border(1.5.dp, edge, shape)
             // padding de Flutter + ancho del borde (Container lo suma)
