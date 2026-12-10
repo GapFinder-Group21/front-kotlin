@@ -26,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.DoubleState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,13 +49,19 @@ import androidx.compose.ui.unit.sp
 import co.gapfinder.mobile.data.GeoProbe
 import co.gapfinder.mobile.data.LiveLocation
 import co.gapfinder.mobile.data.SpotRepository
+import co.gapfinder.mobile.data.WalkPaceReport
+import co.gapfinder.mobile.data.WalkPaceStore
 import co.gapfinder.mobile.data.local.LocalStore
 import co.gapfinder.mobile.domain.Bearing
 import co.gapfinder.mobile.domain.CampusSpot
 import co.gapfinder.mobile.domain.GeoPoint
+import co.gapfinder.mobile.domain.LearnedPace
+import co.gapfinder.mobile.domain.WalkFix
+import co.gapfinder.mobile.domain.WalkSampler
 import co.gapfinder.mobile.foundation.Connectivity
 import co.gapfinder.mobile.foundation.HeadingSensor
 import co.gapfinder.mobile.foundation.HeadingSource
+import co.gapfinder.mobile.foundation.SessionVault
 import co.gapfinder.mobile.ui.kit.Glyphs
 import co.gapfinder.mobile.ui.kit.InkHeader
 import co.gapfinder.mobile.ui.kit.PillButton
@@ -68,6 +75,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDateTime
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private const val TAG = "TableCompassPage"
@@ -104,6 +112,10 @@ fun TableCompassPage(title: String, spot: CampusSpot, endsAt: LocalDateTime) {
     var target by remember { mutableStateOf<Target>(Target.Looking) }
     var locationReady by remember { mutableStateOf(GeoProbe.isReady()) }
     var here by remember { mutableStateOf<Location?>(null) }
+    // Smart feature (Sprint 2): el ritmo al caminar que la app aprendió de este estudiante (guardado en el teléfono)
+    // y el medidor del recorrido de esta visita, que al salir se mezcla con lo aprendido
+    val learned = remember { WalkPaceStore.read(context, SessionVault.memberIdNow()) }
+    val sampler = remember { WalkSampler() }
     var locationFault by remember { mutableStateOf<String?>(null) }
     // Micro-optimización (Sprint 4, Nicolás Godoy). Antes el rumbo era un State que se leía al componer la pantalla:
     // cada lectura del sensor (unas 15 por segundo con SENSOR_DELAY_UI) recomponía TODA la pantalla. Ahora el rumbo
@@ -132,6 +144,14 @@ fun TableCompassPage(title: String, spot: CampusSpot, endsAt: LocalDateTime) {
             }
             .collect { fix ->
                 here = fix
+                sampler.add(
+                    WalkFix(
+                        point = GeoPoint(fix.latitude, fix.longitude),
+                        timeMs = fix.elapsedRealtimeNanos / 1_000_000L,
+                        accuracyM = fix.accuracy,
+                        speedMps = if (fix.hasSpeed()) fix.speed.toDouble() else null,
+                    )
+                )
                 locationFault = null
             }
     }
@@ -158,10 +178,15 @@ fun TableCompassPage(title: String, spot: CampusSpot, endsAt: LocalDateTime) {
         }
     }
 
+    // 6. Al salir de la pantalla se cierra el recorrido: se aprende el ritmo y se reporta (BQ 21)
+    DisposableEffect(Unit) {
+        onDispose { WalkPaceReport.finish(context, sampler.session(), learned.mps) }
+    }
+
     val position = here
     val place = (target as? Target.Known)?.spot
     val plan = if (position != null && place != null) {
-        Bearing.plan(GeoPoint(position.latitude, position.longitude), GeoPoint(place.latitude, place.longitude), place.radiusMeters)
+        Bearing.plan(GeoPoint(position.latitude, position.longitude), GeoPoint(place.latitude, place.longitude), place.radiusMeters, learned.mps)
     } else {
         null
     }
@@ -257,6 +282,8 @@ fun TableCompassPage(title: String, spot: CampusSpot, endsAt: LocalDateTime) {
                     )
                     Spacer(Modifier.height(16.dp))
                     TimeLeftChip(minutesLeft, onTime)
+                    Spacer(Modifier.height(10.dp))
+                    HintLine(paceHint(learned))
 
                     Spacer(Modifier.height(20.dp))
                     when {
@@ -297,6 +324,14 @@ private suspend fun resolveTarget(spot: CampusSpot): Target {
 }
 
 private fun CampusSpot.hasCoordinates(): Boolean = latitude != 0.0 || longitude != 0.0
+
+/** Qué ritmo usa la brújula para el tiempo caminando: el aprendido del estudiante o el fijo. */
+private fun paceHint(learned: LearnedPace): String =
+    if (learned.walks == 0) {
+        "Learning your pace: until you walk with this screen open, the time uses ${"%.1f".format(Locale.US, learned.mps)} m/s."
+    } else {
+        "Your pace: ${"%.2f".format(Locale.US, learned.mps)} m/s, learned from ${learned.walks} ${if (learned.walks == 1) "walk" else "walks"}."
+    }
 
 /** "25 min" o "1 h 20 min". */
 private fun minutesText(minutes: Long): String =

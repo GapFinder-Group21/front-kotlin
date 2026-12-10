@@ -49,6 +49,9 @@ class BearingTest {
         assertEquals(0, Bearing.walkMinutes(0.0))
         assertEquals(2, Bearing.walkMinutes(144.0)) // 120 s
         assertEquals(3, Bearing.walkMinutes(145.0))
+        // Con otro ritmo (el aprendido del estudiante) cambia el tiempo: 144 m a 1.8 m/s son 80 s
+        assertEquals(2, Bearing.walkMinutes(144.0, 1.8))
+        assertEquals(3, Bearing.walkMinutes(144.0, 0.8)) // 180 s
     }
 
     @Test

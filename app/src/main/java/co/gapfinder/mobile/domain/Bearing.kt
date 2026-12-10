@@ -66,18 +66,21 @@ object Bearing {
      */
     fun arrowAngle(bearing: Double, heading: Double): Double = normalize(bearing - heading)
 
-    /** Minutos caminando a [WALK_SPEED_MPS], redondeados hacia arriba. */
-    fun walkMinutes(meters: Double): Int =
-        if (meters <= 0.0) 0 else ceil(meters / WALK_SPEED_MPS / 60.0).toInt()
+    /** Minutos caminando a [speedMps] (por defecto [WALK_SPEED_MPS]), redondeados hacia arriba. */
+    fun walkMinutes(meters: Double, speedMps: Double = WALK_SPEED_MPS): Int =
+        if (meters <= 0.0) 0 else ceil(meters / speedMps / 60.0).toInt()
 
-    /** Todo lo que la pantalla necesita para guiar al estudiante hacia un edificio de radio [radiusMeters]. */
-    fun plan(from: GeoPoint, to: GeoPoint, radiusMeters: Double): WalkPlan {
+    /**
+     * Todo lo que la pantalla necesita para guiar al estudiante hacia un edificio de radio [radiusMeters].
+     * [speedMps] es el ritmo al caminar: el aprendido del estudiante o, si no hay, [WALK_SPEED_MPS].
+     */
+    fun plan(from: GeoPoint, to: GeoPoint, radiusMeters: Double, speedMps: Double = WALK_SPEED_MPS): WalkPlan {
         val meters = distanceMeters(from, to)
         val arrived = meters <= radiusMeters + ARRIVAL_SLACK_M
         return WalkPlan(
             meters = meters,
             bearing = initialBearing(from, to),
-            walkMinutes = if (arrived) 0 else walkMinutes(meters),
+            walkMinutes = if (arrived) 0 else walkMinutes(meters, speedMps),
             arrived = arrived,
         )
     }
